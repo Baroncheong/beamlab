@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeamLab</title>
+<meta name="description" content="BeamLab is a beam and column calculator. Drag supports and loads along a beam and read its reactions, shear force diagram, bending moment diagram, deflection and bending stress. A second tool finds the Euler buckling load of a strut and compares it with your own test data. A third section checks the solver against textbook formulas. White drawing-sheet look with one yellow beam.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <h1>BeamLab</h1>
+  <nav class="scroll" aria-label="Sections">
+    <a href="#beam">Beam</a><a href="#column">Column</a><a href="#checks">Checks</a><a href="#theory">How it works</a>
+  </nav>
+</header>
+
+<main>
+<section id="beam" class="band">
+  <div class="bar">
+    <label class="inline">Start from
+      <select id="preset"></select>
+    </label>
+    <button id="undo" type="button" disabled>Undo</button>
+    <button id="copy" type="button">Copy results</button>
+    <span id="copied" role="status"></span>
+  </div>
+
+  <div class="tool">
+    <div class="sheet">
+      <p id="error" role="alert" hidden></p>
+      <svg id="plot" role="img" aria-label="Beam with its shear force, bending moment and deflection diagrams"></svg>
+      <p id="readout" class="note">Drag a load or support to move it. Point at the diagrams to read values.</p>
+      <dl id="results" class="figures"></dl>
+      <details open>
+        <summary>Values along the beam</summary>
+        <table id="stations"><thead><tr><th>x (m)</th><th>V (kN)</th><th>M (kN m)</th><th>v (mm)</th></tr></thead><tbody></tbody></table>
+      </details>
+    </div>
+
+    <form id="form" onsubmit="return false">
+      <fieldset>
+        <legend>Beam</legend>
+        <label class="inline">Length (m) <input id="L" type="number" min="0.1" step="0.1"></label>
+        <label class="check"><input id="self" type="checkbox"> Include self-weight</label>
+        <label class="check"><input id="flip" type="checkbox"> Draw sagging moment below the line</label>
+      </fieldset>
+      <fieldset>
+        <legend>Supports</legend>
+        <div id="supports"></div>
+        <button type="button" data-add="support">Add support</button>
+      </fieldset>
+      <fieldset>
+        <legend>Loads</legend>
+        <div id="loads"></div>
+        <div class="buttons">
+          <button type="button" data-add="point">Add point load</button>
+          <button type="button" data-add="udl">Add distributed load</button>
+          <button type="button" data-add="moment">Add moment</button>
+        </div>
+        <p class="note">Loads are positive downwards. Moments are positive clockwise.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Material and section</legend>
+        <label>Material <select id="material"></select></label>
+        <div class="grid">
+          <label>E (GPa) <input id="E" type="number" min="0" step="any"></label>
+          <label>Yield (MPa) <input id="fy" type="number" min="0" step="any"></label>
+          <label>Density (kg/m³) <input id="rho" type="number" min="0" step="any"></label>
+        </div>
+        <label>Section <select id="section"></select></label>
+        <div id="dims" class="grid"></div>
+        <p id="props" class="note"></p>
+      </fieldset>
+    </form>
+  </div>
+</section>
+
+<section id="column" class="band grey">
+  <h2>Column buckling</h2>
+  <p>A long, thin strut bends sideways before the material yields. This uses the material and section chosen above.</p>
+  <div class="tool">
+    <div class="sheet">
+      <svg id="buckle" role="img" aria-label="Failure load against column length"></svg>
+      <dl id="columnResults" class="figures"></dl>
+      <p id="columnNote" class="note"></p>
+    </div>
+    <form id="columnForm" onsubmit="return false">
+      <fieldset>
+        <legend>Column</legend>
+        <label class="inline">Length (mm) <input id="colL" type="number" min="1" step="10"></label>
+        <label>Ends <select id="ends"></select></label>
+      </fieldset>
+      <fieldset>
+        <legend>Compare with your own test</legend>
+        <label>One test per line: length in mm, buckling load in N
+          <textarea id="tests" rows="4" placeholder="600, 210"></textarea>
+        </label>
+        <p id="testNote" class="note" role="status"></p>
+      </fieldset>
+    </form>
+  </div>
+</section>
+
+<section id="checks" class="band">
+  <h2>Checked against textbook answers</h2>
+  <p>These run in your browser each time the page opens. Every case uses the same solver as the tool above.</p>
+  <table id="cases" class="stack"><thead><tr><th>Case</th><th>Quantity</th><th>Formula</th><th>Formula gives</th><th>BeamLab gives</th><th>Difference</th></tr></thead><tbody></tbody></table>
+  <p id="caseNote"></p>
+  <p>A separate Python script solves 1,000 random beams with a different method, Macaulay's step functions. The two methods agree to better than one part in a million on support reactions, shear, moment and deflection.</p>
+</section>
+
+<section id="theory" class="band grey">
+  <h2>How it works</h2>
+  <div class="steps">
+    <div><h3>Split the beam into elements</h3><p>A node goes at every support, every load and both ends of each distributed load. Each node has two unknowns: how far it moves and how much it rotates.</p></div>
+    <div><h3>Write each element as a stiffness matrix</h3><p>A 4 × 4 matrix links the movement at an element's two ends to the forces and moments there. It comes from the beam equation EI v″ = M.</p></div>
+    <div><h3>Join them and apply the supports</h3><p>Adding the matrices gives K d = F for the whole beam. A pinned support sets the movement to zero. A fixed one also sets the rotation to zero.</p></div>
+    <div><h3>Solve, then recover the diagrams</h3><p>Gaussian elimination gives d. The end forces of each element follow, and integrating along it gives exact shear, moment and deflection curves.</p></div>
+  </div>
+  <h3>Why not just use equilibrium?</h3>
+  <p>Vertical and moment equilibrium give two equations, so they solve two unknown reactions. A propped cantilever has three. The extra equation has to come from how the beam bends, and the stiffness method includes that for any number of supports.</p>
+  <h3>What it leaves out</h3>
+  <ul>
+    <li>Shear deformation, so short deep beams will deflect more than shown.</li>
+    <li>Yielding, large deflections and sideways (lateral torsional) buckling of the beam.</li>
+    <li>Shear stress, stress concentrations and load safety factors.</li>
+    <li>Crooked columns and off-centre column loads, which make real struts fail below the Euler load.</li>
+  </ul>
+  <p>BeamLab is a study project. Don't use it to approve a real structure.</p>
+</section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

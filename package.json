@@ -1,0 +1,11 @@
+{
+  "name": "beamlab",
+  "version": "1.0.0",
+  "description": "Beam and column calculator that runs in the browser",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8000"
+  }
+}
